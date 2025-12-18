@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星星奖励挑战</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义样式 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4F46E5',
+                        success: '#10B981',
+                        danger: '#EF4444',
+                        warning: '#F59E0B',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .star-animation {
+                animation: starPop 0.5s ease-out;
+            }
+            .success-banner {
+                animation: successPulse 2s infinite alternate;
+            }
+            .btn-hover {
+                transition: all 0.3s ease;
+            }
+            .btn-hover:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            }
+            .animate-fadeIn {
+                animation: fadeIn 0.5s ease-in-out;
+            }
+        }
+        
+        @keyframes starPop {
+            0% { transform: scale(0); opacity: 0; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        @keyframes successPulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.05); }
+        }
+        
+        @keyframes fadeIn {
+            0% { opacity: 0; transform: translateY(10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
+    <div class="max-w-lg w-full bg-white rounded-xl shadow-lg p-6">
+        <!-- 鼓励语显示区域 -->
+        <div id="encouragement" class="mb-6 text-center text-xl font-medium text-gray-800 min-h-[40px]"></div>
+        
+        <!-- 星星计数显示 -->
+        <div id="starCounter" class="mb-4 text-center text-lg text-gray-600">已收集: <span class="text-warning font-bold">0</span> 颗星星</div>
+        
+        <!-- 5行3列表格 -->
+        <div id="starTable" class="grid grid-cols-3 grid-rows-5 gap-3 mb-8">
+            <!-- 动态生成表格单元格 -->
+        </div>
+        
+        <!-- 按钮区域 -->
+        <div class="flex gap-4 justify-center flex-wrap">
+            <button id="correctBtn" class="btn-hover bg-success text-white px-6 py-3 rounded-lg font-medium flex items-center gap-2">
+                <i class="fa fa-check-circle"></i> 回答正确
+            </button>
+            <button id="wrongBtn" class="btn-hover bg-danger text-white px-6 py-3 rounded-lg font-medium flex items-center gap-2">
+                <i class="fa fa-times-circle"></i> 回答错误
+            </button>
+            <button id="questionBtn" class="btn-hover bg-primary text-white px-6 py-3 rounded-lg font-medium flex items-center gap-2">
+                <i class="fa fa-question-circle"></i> 提问
+            </button>
+            <button id="resetBtn" class="btn-hover bg-gray-600 text-white px-6 py-3 rounded-lg font-medium flex items-center gap-2">
+                <i class="fa fa-refresh"></i> 重置
+            </button>
+        </div>
+        
+        <!-- 挑战成功提示 -->
+        <div id="successMessage" class="success-banner hidden fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-gradient-to-r from-primary to-success text-white text-4xl font-bold p-8 rounded-xl shadow-2xl text-center z-50">
+            恭喜你，挑战成功！
+        </div>
+    </div>
+
+    <script>
+        // 初始化变量
+        const tableContainer = document.getElementById('starTable');
+        const encouragementEl = document.getElementById('encouragement');
+        const successMessage = document.getElementById('successMessage');
+        const starCounter = document.getElementById('starCounter').querySelector('span');
+        const correctBtn = document.getElementById('correctBtn');
+        const wrongBtn = document.getElementById('wrongBtn');
+        const questionBtn = document.getElementById('questionBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        
+        let starCount = 0;
+        const successStars = 10; // 挑战成功的星星数
+        let cells = [];
+        let currentCellIndex = 0; // 记录当前要填充的单元格索引
+        let successShown = false; // 标记是否已显示过成功提示
+        
+        // 鼓励语文本库
+        const encouragementTexts = {
+            correct: [
+                "太棒了！继续加油💪",
+                "回答正确，你真厉害🌟",
+                "太优秀了！保持这个状态✨",
+                "正确！离成功又近了一步🚀",
+                "完美解答，为你点赞👍"
+            ],
+            wrong: [
+                "没关系，再试一次💡",
+                "答错了，但不要气馁😜",
+                "继续努力，你可以的🔥",
+                "下次肯定能答对💪",
+                "失败是成功之母，继续加油🌟"
+            ],
+            question: [
+                "勇于提问，值得表扬👏",
+                "好问题！我们一起来解答🤔",
+                "提问是进步的开始📚",
+                "善于思考，很棒哦💡",
+                "保持好奇心，你会更优秀🌟"
+            ],
+            continue: [
+                "太厉害了！继续超越自我🚀",
+                "已经集齐10颗星，仍在继续闪耀✨",
+                "优秀！挑战成功后依然保持状态🌟",
+                "突破自我，永不止步💪",
+                "王者风范，继续前行🏆"
+            ]
+        };
+        
+        // 初始化表格
+        function initTable() {
+            tableContainer.innerHTML = '';
+            cells = [];
+            currentCellIndex = 0;
+            starCount = 0;
+            successShown = false;
+            updateStarCounter();
+            
+            // 创建5行3列的单元格（共15个）
+            for (let row = 0; row < 5; row++) {
+                for (let col = 0; col < 3; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center transition-all duration-300 hover:bg-gray-200';
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+                    tableContainer.appendChild(cell);
+                    cells.push(cell);
+                }
+            }
+            
+            // 隐藏成功提示
+            successMessage.classList.add('hidden');
+            // 移除背景遮罩
+            const overlay = document.querySelector('.fixed.inset-0.bg-black');
+            if (overlay) overlay.remove();
+        }
+        
+        // 更新星星计数器
+        function updateStarCounter() {
+            starCounter.textContent = starCount;
+        }
+        
+        // 获取随机鼓励语
+        function getRandomEncouragement(type) {
+            // 如果已成功且不是错误类型，使用继续鼓励语
+            if (starCount >= successStars && type !== 'wrong' && !['wrong', 'question'].includes(type)) {
+                const texts = encouragementTexts.continue;
+                return texts[Math.floor(Math.random() * texts.length)];
+            }
+            
+            const texts = encouragementTexts[type];
+            return texts[Math.floor(Math.random() * texts.length)];
+        }
+        
+        // 显示鼓励语
+        function showEncouragement(type) {
+            const text = getRandomEncouragement(type);
+            encouragementEl.textContent = text;
+            
+            // 添加淡入动画
+            encouragementEl.classList.remove('animate-fadeIn');
+            setTimeout(() => {
+                encouragementEl.classList.add('animate-fadeIn');
+            }, 10);
+        }
+        
+        // 按顺序添加星星
+        function addStars(count, type) {
+            // 检查是否还有空单元格
+            if (currentCellIndex >= cells.length) {
+                encouragementEl.textContent = "所有格子都填满星星啦！你太优秀了🎉";
+                return;
+            }
+            
+            // 显示鼓励语
+            showEncouragement(type);
+            
+            // 计算实际能添加的星星数量（不超过剩余单元格数）
+            const actualCount = Math.min(count, cells.length - currentCellIndex);
+            
+            // 按顺序填充单元格
+            for (let i = 0; i < actualCount; i++) {
+                if (currentCellIndex >= cells.length) break;
+                
+                const cell = cells[currentCellIndex];
+                
+                // 创建星星元素
+                const star = document.createElement('i');
+                star.className = 'fa fa-star text-yellow-400 text-2xl star-animation';
+                
+                // 添加星星到单元格
+                cell.appendChild(star);
+                
+                // 更新计数和索引
+                starCount++;
+                currentCellIndex++;
+                
+                // 更新计数器显示
+                updateStarCounter();
+                
+                // 检查是否达到成功条件且未显示过提示
+                if (starCount >= successStars && !successShown) {
+                    showSuccessMessage();
+                    successShown = true;
+                }
+            }
+        }
+        
+        // 显示挑战成功提示
+        function showSuccessMessage() {
+            successMessage.classList.remove('hidden');
+            // 添加背景遮罩
+            const overlay = document.createElement('div');
+            overlay.className = 'fixed inset-0 bg-black bg-opacity-50 z-40';
+            document.body.appendChild(overlay);
+            
+            // 3秒后可以关闭提示
+            setTimeout(() => {
+                successMessage.addEventListener('click', () => {
+                    successMessage.classList.add('hidden');
+                    overlay.remove();
+                });
+                
+                // 双击提示也可关闭
+                successMessage.addEventListener('dblclick', () => {
+                    successMessage.classList.add('hidden');
+                    overlay.remove();
+                });
+            }, 1000);
+        }
+        
+        // 绑定按钮事件
+        correctBtn.addEventListener('click', () => addStars(2, 'correct'));
+        wrongBtn.addEventListener('click', () => addStars(1, 'wrong'));
+        questionBtn.addEventListener('click', () => addStars(2, 'question'));
+        resetBtn.addEventListener('click', initTable);
+        
+        // 初始化表格
+        initTable();
+    </script>
+</body>
+</html>
